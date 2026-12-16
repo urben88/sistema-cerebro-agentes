@@ -63,14 +63,30 @@ else
   warn 'No había bloque gestionado en CLAUDE.md'
 fi
 
-# 3. Skill
-SKILL_DST="$HOME/.claude/skills/delegar-a-opencode"
-if [ -e "$SKILL_DST" ]; then
-  backup_item "$SKILL_DST"
-  rm -rf "$SKILL_DST"
-  ok "Skill eliminada: $SKILL_DST"
-else
-  warn 'La skill delegar-a-opencode no estaba instalada'
+# 3. Skills
+for skill in delegar-a-opencode delegar-a-codex; do
+  SKILL_DST="$HOME/.claude/skills/$skill"
+  if [ -e "$SKILL_DST" ]; then
+    backup_item "$SKILL_DST"
+    rm -rf "$SKILL_DST"
+    ok "Skill eliminada: $SKILL_DST"
+  else
+    warn "La skill $skill no estaba instalada"
+  fi
+done
+
+# 3-codex. Codex: bloques gestionados de config.toml y AGENTS.md, hooks propios de hooks.json y los 5 agentes
+# (lo tuyo se conserva). Usa el mismo script que install, con copia de seguridad.
+CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
+CODEX_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config/codex/instalar-codex.mjs"
+if [ -d "$CODEX_HOME_DIR" ]; then
+  if CX_OUT="$(node "$CODEX_SCRIPT" desinstalar --codex-home "$CODEX_HOME_DIR" --hooks-dir "$HOME/.sistema-cerebro-agentes/hooks" --backup-dir "$BACKUP_DIR" 2>&1)"; then
+    while IFS= read -r l; do
+      case "$l" in aviso:\ *) warn "${l#aviso: }" ;; ok:\ *) ok "${l#ok: }" ;; ?*) note "$l" ;; esac
+    done <<< "$CX_OUT"
+  else
+    warn "No se pudo limpiar Codex en $CODEX_HOME_DIR (revisa ~/.codex a mano): $(printf '%s' "$CX_OUT" | tail -n 1)"
+  fi
 fi
 
 # 3a. Comandos /odd:* (solo la carpeta odd; los comandos del usuario se conservan)
@@ -97,7 +113,7 @@ done
 if [ -f "$SYSTEM_DIR/hub.sh" ]; then
   bash "$SYSTEM_DIR/hub.sh" --stop >/dev/null 2>&1 || true
 fi
-for f in hub.ps1 hub.sh hub hooks mcp mods; do
+for f in hub.ps1 hub.sh hub hooks mcp mods codex; do
   p="$SYSTEM_DIR/$f"
   if [ -e "$p" ]; then backup_item "$p"; rm -rf "$p"; ok "Eliminado: $p"; fi
 done

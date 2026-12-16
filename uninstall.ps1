@@ -82,14 +82,28 @@ if ((Test-Path -LiteralPath $claudeMd) -and ([System.IO.File]::ReadAllText($clau
   Write-Warn 'No habia bloque gestionado en CLAUDE.md'
 }
 
-# 3. Skill
-$skillDst = Join-Path $UserHome '.claude\skills\delegar-a-opencode'
-if (Test-Path -LiteralPath $skillDst) {
-  Backup-Item $skillDst
-  Remove-Item -LiteralPath $skillDst -Recurse -Force
-  Write-Ok "Skill eliminada: $skillDst"
-} else {
-  Write-Warn 'La skill delegar-a-opencode no estaba instalada'
+# 3. Skills
+foreach ($skill in @('delegar-a-opencode', 'delegar-a-codex')) {
+  $skillDst = Join-Path $UserHome ".claude\skills\$skill"
+  if (Test-Path -LiteralPath $skillDst) {
+    Backup-Item $skillDst
+    Remove-Item -LiteralPath $skillDst -Recurse -Force
+    Write-Ok "Skill eliminada: $skillDst"
+  } else {
+    Write-Warn "La skill $skill no estaba instalada"
+  }
+}
+
+# 3-codex. Codex: bloques gestionados de config.toml y AGENTS.md, hooks propios de hooks.json y los 5 agentes
+# (lo tuyo se conserva). Usa el mismo script que install, con copia de seguridad.
+$codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserHome '.codex' }
+$codexScript = Join-Path $PSScriptRoot 'config\codex\instalar-codex.mjs'
+if (Test-Path -LiteralPath $codexHome) {
+  $cx = Invoke-Cli 'node' @($codexScript, 'desinstalar', '--codex-home', $codexHome, '--hooks-dir', (Join-Path $UserHome '.sistema-cerebro-agentes\hooks'), '--backup-dir', $BackupDir)
+  foreach ($l in @($cx.Output -split "`r?`n" | Where-Object { $_.Trim() })) {
+    if ($l -match '^aviso: (.*)$') { Write-Warn $Matches[1] } elseif ($l -match '^ok: (.*)$') { Write-Ok $Matches[1] } else { Write-Note $l }
+  }
+  if ($cx.Code -ne 0) { Write-Warn "No se pudo limpiar Codex en $codexHome (revisa ~/.codex a mano)" }
 }
 
 # 3a. Comandos /odd:* (solo la carpeta odd; los comandos del usuario se conservan)
@@ -115,7 +129,7 @@ foreach ($f in @('subdirector.md', 'explorador.md', 'redactor.md', 'analista.md'
 # 3d. Hub, hooks y MCP de triaje
 $hubLauncher = Join-Path $sysDir 'hub.ps1'
 if (Test-Path -LiteralPath $hubLauncher) { & powershell -NoProfile -ExecutionPolicy Bypass -File $hubLauncher -Stop 2>$null | Out-Null }
-foreach ($f in @('hub.ps1', 'hub.sh', 'hub', 'hooks', 'mcp', 'mods')) {
+foreach ($f in @('hub.ps1', 'hub.sh', 'hub', 'hooks', 'mcp', 'mods', 'codex')) {
   $p = Join-Path $sysDir $f
   if (Test-Path -LiteralPath $p) { Backup-Item $p; Remove-Item -LiteralPath $p -Recurse -Force; Write-Ok "Eliminado: $p" }
 }

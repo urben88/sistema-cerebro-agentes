@@ -75,6 +75,22 @@ else
   test_item 1 'Falta el bloque gestionado en ~/.claude/CLAUDE.md' 'Ejecuta install.sh'
 fi
 [ -f "$HOME/.claude/skills/delegar-a-opencode/SKILL.md" ] && test_item 0 'Skill delegar-a-opencode instalada' || test_item 1 'Skill delegar-a-opencode no instalada' 'Ejecuta install.sh'
+[ -f "$HOME/.claude/skills/delegar-a-codex/SKILL.md" ] && test_item 0 'Skill delegar-a-codex instalada' || test_item 1 'Skill delegar-a-codex no instalada' 'Ejecuta install.sh'
+
+step 'Codex (spec codex)'
+if command -v codex >/dev/null 2>&1; then
+  CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
+  FALTAN_CX=""
+  for f in "$REPO_ROOT/config/codex/agents/"*.toml; do [ -f "$CODEX_HOME_DIR/agents/$(basename "$f")" ] || FALTAN_CX="$FALTAN_CX $(basename "$f")"; done
+  if [ -z "$FALTAN_CX" ]; then test_item 0 'Agentes de Codex instalados (~/.codex/agents)'; else test_item 1 "Faltan agentes de Codex:$FALTAN_CX" 'Ejecuta install.sh'; fi
+  if [ -f "$CODEX_HOME_DIR/config.toml" ] && grep -qF '# >>> sistema-cerebro-agentes >>>' "$CODEX_HOME_DIR/config.toml"; then
+    test_item 0 'Bloque gestionado en ~/.codex/config.toml'
+  else
+    test_item 1 'Falta el bloque gestionado en ~/.codex/config.toml' 'Ejecuta install.sh'
+  fi
+else
+  printf '  %s[info] Codex no está instalado: se omite su comprobación%s\n' "$C_HINT" "$C_OFF"
+fi
 
 step 'Gentle AI y ODD (spec 20 y 21)'
 VERSION_GENTLE="4.3.1"

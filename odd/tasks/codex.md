@@ -41,9 +41,9 @@ Rama: `feat/codex` · Base: `e717ff8` · Entrega: ask-on-risk · Tests: `node sc
 |---|---|---|---|---|
 | T1 | S1 | delegada · `retocador` (Sonnet · low) | hecho (RED en (b), GREEN a–f) | `95b7fbd` |
 | T2 | S2, S3 | delegada · `resolutor` (Sonnet · medium) | hecho (6 TOML parsean; mcp-server-git==2026.12.11 arranca) | `a769316` |
-| T3 | S4 | delegada · `resolutor` (Sonnet · medium) | pendiente | — |
-| T4 | S5 | delegada · `retocador` (Sonnet · low) | pendiente | — |
-| T5 | S6 | delegada · `resolutor` (Sonnet · high, instalador) | pendiente | — |
+| T3 | S4 | delegada · `resolutor` (Sonnet · medium) | hecho (RED sin hooks.json, GREEN a–e, diferencial Claude sin cambios) | `9df2d33` |
+| T4 | S5 | delegada · `retocador` (Sonnet · low) | hecho (skill-lint ok, test-skills pasa) | `abfcf09` |
+| T5 | S6 | delegada · `resolutor` (Sonnet · high, instalador) | hecho (test-codex 18 pruebas, diferencial -Check solo añade codex) | ver commit feat(install) |
 | T6 | S7 | delegada · `redactor` (Haiku · low) | pendiente | — |
 | V | S1–S7 | `analista` (Haiku · medium), riesgo item 5 (instalador) | pendiente | — |
 

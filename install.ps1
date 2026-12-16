@@ -14,6 +14,7 @@
    6. Instala los hooks de contexto, los subagentes, los comandos /odd:* y los permisos
       prudentes de Claude.
    7. Instala los agentes de OpenCode (por esfuerzo) y retira los antiguos.
+      Si Codex esta instalado, tambien sus agentes, MCPs y hooks (~/.codex; bloques gestionados).
    8. Levanta el stack Docker (hub), retira el contenedor antiguo de Laya y registra el autoarranque.
    9. Arranca el servidor local (lo reinicia si Gentle AI se ha reinstalado).
   10. Ejecuta verificar -Smoke.
@@ -221,6 +222,11 @@ $AgentDir   = Join-Path $UserHome '.claude\agents'
 $AgentesCl  = @('cerebro.md', 'subdirector.md', 'explorador.md', 'redactor.md', 'analista.md', 'arquitecto.md', 'adaptador-mcps.md', 'planificador.md', 'resolutor.md', 'ayudante.md', 'retocador.md', 'consultor.md')
 $AgentsOcSrc = Join-Path $ConfigRoot 'opencode\agents'
 $AgentsOcDst = Join-Path $UserHome '.config\opencode\agents'
+$SkillsCl   = @('delegar-a-opencode', 'delegar-a-codex')
+$CodexHome  = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserHome '.codex' }
+$CodexSrc   = Join-Path $ConfigRoot 'codex'
+$CodexRef   = Join-Path $SystemDir 'codex'
+$HayCodex   = [bool](Get-Command codex -ErrorAction SilentlyContinue)
 $hubDst     = Join-Path $SystemDir 'hub'
 $hooksDst   = Join-Path $SystemDir 'hooks'
 $dockerDst  = Join-Path $SystemDir 'docker'
@@ -233,7 +239,13 @@ $Comp = [ordered]@{
   'mods'             = @($modsSrc, (Join-Path $SystemDir 'mods'))
   'agentes-claude'   = @($AgentesCl | ForEach-Object { (Join-Path $ConfigRoot "claude\agents\$_"); (Join-Path $AgentDir $_) })
   'comandos'         = @((Join-Path $ConfigRoot 'claude\commands\odd'), (Join-Path $UserHome '.claude\commands\odd'))
-  'skill'            = @((Join-Path $ConfigRoot 'claude\skills\delegar-a-opencode'), (Join-Path $UserHome '.claude\skills\delegar-a-opencode'))
+  'skill'            = @($SkillsCl | ForEach-Object { (Join-Path $ConfigRoot "claude\skills\$_"); (Join-Path $UserHome ".claude\skills\$_") })
+  'codex'            = @(
+    (Join-Path $CodexSrc 'instalar-codex.mjs'), (Join-Path $CodexRef 'instalar-codex.mjs'),
+    (Join-Path $CodexSrc 'config.toml'),        (Join-Path $CodexRef 'config.toml'),
+    (Join-Path $CodexSrc 'hooks.json'),         (Join-Path $CodexRef 'hooks.json'),
+    (Join-Path $CodexSrc 'AGENTS.md'),          (Join-Path $CodexRef 'AGENTS.md')
+  ) + @(Get-ChildItem -LiteralPath (Join-Path $CodexSrc 'agents') -Filter '*.toml' | Sort-Object Name | ForEach-Object { $_.FullName; (Join-Path $CodexHome "agents\$($_.Name)") })
   'agentes-opencode' = @(Get-ChildItem -LiteralPath $AgentsOcSrc -Filter '*.md' | Sort-Object Name | ForEach-Object { $_.FullName; (Join-Path $AgentsOcDst $_.Name) })
   'docker'           = @((Join-Path $RepoRoot 'docker'), $dockerDst)
   'consola'          = @(
@@ -338,6 +350,7 @@ if ($Check) {
   Write-Step 'Que haria install con cada componente'
   if (Test-Path -LiteralPath $Registro) { Write-Note "Registro: $Registro" } else { Write-Note 'Sin registro de instalacion previa: se instalaria todo' }
   foreach ($n in $Comp.Keys) {
+    if ($n -eq 'codex' -and -not $HayCodex) { Write-Note "${n}: Codex no esta instalado: se omitiria (instalalo y repite)"; continue }
     switch (Get-Estado $n $Comp[$n]) {
       'igual'      { Write-Same "${n}: sin cambios (se salta)" }
       'actualizar' { Write-Note "${n}: cambio en el repo (se actualizaria con copia)" }
@@ -623,12 +636,14 @@ Write-Step 'Rol Cerebro en Claude Code'
 try { Set-ManagedBlock (Join-Path $UserHome '.claude\CLAUDE.md') (Join-Path $ConfigRoot 'claude\CLAUDE.md'); Add-Paso 'Bloque de CLAUDE.md' 'OK' }
 catch { Write-Err "CLAUDE.md: $($_.Exception.Message)"; Add-Paso 'Bloque de CLAUDE.md' 'error' $_.Exception.Message 'Cierra los editores que tengan abierto ~/.claude/CLAUDE.md y repite install.ps1' }
 
-$skillDst = $Comp['skill'][1]
-$null = Install-Componente 'skill' 'Skill delegar-a-opencode' $Comp['skill'] {
-  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $skillDst) | Out-Null
-  if (Test-Path -LiteralPath $skillDst) { Remove-Item -LiteralPath $skillDst -Recurse -Force }
-  Copy-Item -LiteralPath $Comp['skill'][0] -Destination $skillDst -Recurse -Force
-  Write-Ok "Skill instalada: $skillDst"
+$null = Install-Componente 'skill' 'Skills delegar-a-opencode y delegar-a-codex' $Comp['skill'] {
+  for ($i = 0; $i -lt $Comp['skill'].Count; $i += 2) {
+    $skillDst = $Comp['skill'][$i + 1]
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $skillDst) | Out-Null
+    if (Test-Path -LiteralPath $skillDst) { Remove-Item -LiteralPath $skillDst -Recurse -Force }
+    Copy-Item -LiteralPath $Comp['skill'][$i] -Destination $skillDst -Recurse -Force
+    Write-Ok "Skill instalada: $skillDst"
+  }
 } 'Repite install.ps1'
 
 # Comandos /odd:* (spec 21 · S4): solo se reemplaza la carpeta odd; los comandos del usuario no se tocan.
@@ -688,6 +703,34 @@ foreach ($viejo in @('chat-deepseek.md', 'chat-local.md')) {
 $defRes = Invoke-Cli 'node' @((Join-Path $ConfigRoot 'claude\agente-defecto.mjs'), (Join-Path $UserHome '.config\opencode\opencode.jsonc'))
 if ($defRes.Code -eq 0) { Write-Ok ($defRes.Output.Trim()); Add-Paso 'default_agent de OpenCode' 'OK' }
 else { Write-Warn ($defRes.Output.Trim()); Add-Paso 'default_agent de OpenCode' 'aviso' (($defRes.Output.Trim() -split "`n")[0]) 'node config\claude\agente-defecto.mjs ~\.config\opencode\opencode.jsonc' }
+
+# ---------------------------------------------------------------- 6b. Codex (spec codex · S6)
+Write-Step 'Codex (agentes, MCPs y hooks)'
+if (-not $HayCodex) {
+  Write-Warn 'Codex no esta instalado: se omite (instalalo y repite)'
+  Add-Paso 'Codex' 'aviso' 'no esta instalado; se omite' 'Instala Codex y repite install.ps1'
+} else {
+  # Un solo script de Node (config/codex/instalar-codex.mjs) fusiona config.toml, hooks.json y AGENTS.md y copia
+  # los agentes; calcula todo antes de escribir y deja copia en backups. Las copias de ~/.sistema-cerebro-agentes/codex/
+  # son lo que compara el registro (los ficheros de ~/.codex mezclan lo tuyo con lo nuestro).
+  $codexNuevo = Install-Componente 'codex' 'Codex (agentes, MCPs y hooks)' $Comp['codex'] {
+    $r = Invoke-Cli 'node' @($Comp['codex'][0], 'instalar', '--codex-home', $CodexHome, '--hooks-dir', $hooksDst, '--backup-dir', $BackupDir)
+    $lineas = @($r.Output -split "`r?`n" | Where-Object { $_.Trim() })
+    if ($r.Code -ne 0) {
+      $msg = @($lineas | Where-Object { $_ -like "error: *" })
+      throw $(if ($msg.Count) { $msg[0].Substring(7) } else { $lineas | Select-Object -Last 1 })
+    }
+    foreach ($l in $lineas) {
+      if ($l -match '^aviso: (.*)$') { Write-Warn $Matches[1] }
+      elseif ($l -match '^ok: (.*)$') { Write-Ok $Matches[1] }
+      elseif ($l -match '^igual: (.*)$') { Write-Same $Matches[1] }
+      else { Write-Note $l }
+    }
+    New-Item -ItemType Directory -Force -Path $CodexRef | Out-Null
+    for ($i = 0; $i -lt 8; $i += 2) { Copy-Item -LiteralPath $Comp['codex'][$i] -Destination $Comp['codex'][$i + 1] -Force }
+  } 'Repite install.ps1; si persiste, revisa que ~/.codex/config.toml sea TOML valido (copia en backups)'
+  if ($codexNuevo) { $warnings.Add('En Codex, confia en los hooks nuevos con /hooks') }
+}
 
 # ---------------------------------------------------------------- 7. Arrancar servidor
 Write-Step 'Arrancando servidor local'

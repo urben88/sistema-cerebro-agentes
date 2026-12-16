@@ -156,7 +156,11 @@ gentle_version(){ "$1" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' |
 AGENT_DIR="$HOME/.claude/agents"
 AGENTES_CL=(cerebro.md subdirector.md explorador.md redactor.md analista.md arquitecto.md adaptador-mcps.md planificador.md resolutor.md ayudante.md retocador.md consultor.md)
 AGENTS_DST="$HOME/.config/opencode/agents"
-SKILL_DST="$HOME/.claude/skills/delegar-a-opencode"
+SKILLS_CL=(delegar-a-opencode delegar-a-codex)
+CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
+CODEX_SRC="$CONFIG_ROOT/codex"
+CODEX_REF="$SYSTEM_DIR/codex"
+HAY_CODEX=0; command -v codex >/dev/null 2>&1 && HAY_CODEX=1
 CMD_DST="$HOME/.claude/commands/odd"
 P_MCP=("$CONFIG_ROOT/mcp/servidor.sh" "$SYSTEM_DIR/servidor.sh" "$CONFIG_ROOT/mcp/launcher.sh" "$LAUNCHER" "$CONFIG_ROOT/mcp/triaje-mcp.mjs" "$SYSTEM_DIR/mcp/triaje-mcp.mjs")
 P_PANEL=("$CONFIG_ROOT/web" "$SYSTEM_DIR/web" "$REPO_ROOT/scripts/panel.sh" "$SYSTEM_DIR/panel.sh")
@@ -165,21 +169,24 @@ P_HOOKS=("$CONFIG_ROOT/hooks" "$SYSTEM_DIR/hooks")
 P_MODS=("$CONFIG_ROOT/mods" "$SYSTEM_DIR/mods")
 P_AGENTES_CL=(); for f in "${AGENTES_CL[@]}"; do P_AGENTES_CL+=("$CONFIG_ROOT/claude/agents/$f" "$AGENT_DIR/$f"); done
 P_COMANDOS=("$CONFIG_ROOT/claude/commands/odd" "$CMD_DST")
-P_SKILL=("$CONFIG_ROOT/claude/skills/delegar-a-opencode" "$SKILL_DST")
+P_SKILL=(); for f in "${SKILLS_CL[@]}"; do P_SKILL+=("$CONFIG_ROOT/claude/skills/$f" "$HOME/.claude/skills/$f"); done
+P_CODEX=("$CODEX_SRC/instalar-codex.mjs" "$CODEX_REF/instalar-codex.mjs" "$CODEX_SRC/config.toml" "$CODEX_REF/config.toml" \
+  "$CODEX_SRC/hooks.json" "$CODEX_REF/hooks.json" "$CODEX_SRC/AGENTS.md" "$CODEX_REF/AGENTS.md")
+for f in "$CODEX_SRC/agents/"*.toml; do P_CODEX+=("$f" "$CODEX_HOME_DIR/agents/$(basename "$f")"); done
 P_AGENTES_OC=(); for f in "$CONFIG_ROOT/opencode/agents/"*.md; do P_AGENTES_OC+=("$f" "$AGENTS_DST/$(basename "$f")"); done
 P_DOCKER=("$REPO_ROOT/docker" "$SYSTEM_DIR/docker")
 P_CONSOLA=("$REPO_ROOT/scripts/consola.sh" "$SYSTEM_DIR/consola.sh" \
   "$REPO_ROOT/scripts/consola-vigilante.sh" "$SYSTEM_DIR/consola-vigilante.sh" \
   "$REPO_ROOT/scripts/consola-config.mjs" "$SYSTEM_DIR/consola-config.mjs" \
   "$REPO_ROOT/scripts/consola.command" "$HOME/Applications/Cerebro.command")
-COMPONENTES=(mcp panel hub consola hooks mods agentes-claude comandos skill agentes-opencode docker)
-[ -d "$CONFIG_ROOT/mods" ] || COMPONENTES=(mcp panel hub consola hooks agentes-claude comandos skill agentes-opencode docker)
+COMPONENTES=(mcp panel hub consola hooks mods agentes-claude comandos skill agentes-opencode codex docker)
+[ -d "$CONFIG_ROOT/mods" ] || COMPONENTES=(mcp panel hub consola hooks agentes-claude comandos skill agentes-opencode codex docker)
 pares_de(){
   case "$1" in
     mcp) printf '%s\n' "${P_MCP[@]}" ;; panel) printf '%s\n' "${P_PANEL[@]}" ;; hub) printf '%s\n' "${P_HUB[@]}" ;;
     hooks) printf '%s\n' "${P_HOOKS[@]}" ;; mods) printf '%s\n' "${P_MODS[@]}" ;; agentes-claude) printf '%s\n' "${P_AGENTES_CL[@]}" ;;
     comandos) printf '%s\n' "${P_COMANDOS[@]}" ;; skill) printf '%s\n' "${P_SKILL[@]}" ;; agentes-opencode) printf '%s\n' "${P_AGENTES_OC[@]}" ;;
-    docker) printf '%s\n' "${P_DOCKER[@]}" ;;
+    docker) printf '%s\n' "${P_DOCKER[@]}" ;; codex) printf '%s\n' "${P_CODEX[@]}" ;;
     consola) printf '%s\n' "${P_CONSOLA[@]}" ;;
   esac
 }
@@ -253,6 +260,7 @@ if [ "$CHECK" -eq 1 ]; then
   step 'Qué haría install con cada componente'
   if [ -f "$REGISTRO" ]; then note "Registro: $REGISTRO"; else note 'Sin registro de instalación previa: se instalaría todo'; fi
   for n in "${COMPONENTES[@]}"; do
+    if [ "$n" = codex ] && [ "$HAY_CODEX" -eq 0 ]; then note "$n: Codex no está instalado: se omitiría (instálalo y repite)"; continue; fi
     PS=(); while IFS= read -r l; do PS+=("$l"); done < <(pares_de "$n")
     case "$(estado_comp "$n" "${PS[@]}")" in
       igual) same "$n: sin cambios (se salta)" ;;
@@ -555,12 +563,16 @@ if set_managed_block "$HOME/.claude/CLAUDE.md" "$CONFIG_ROOT/claude/CLAUDE.md"; 
 else err 'No se pudo escribir el bloque de CLAUDE.md'; add_paso 'Bloque de CLAUDE.md' 'error' 'no se pudo escribir ~/.claude/CLAUDE.md' 'Revisa permisos de ~/.claude/CLAUDE.md y repite install.sh'; fi
 
 inst_skill(){
-  mkdir -p "$(dirname "$SKILL_DST")"
-  rm -rf "$SKILL_DST"
-  cp -R "$CONFIG_ROOT/claude/skills/delegar-a-opencode" "$SKILL_DST"
-  ok "Skill instalada: $SKILL_DST"
+  local i dst
+  for ((i = 0; i < ${#P_SKILL[@]}; i += 2)); do
+    dst="${P_SKILL[$((i + 1))]}"
+    mkdir -p "$(dirname "$dst")"
+    rm -rf "$dst"
+    cp -R "${P_SKILL[$i]}" "$dst"
+    ok "Skill instalada: $dst"
+  done
 }
-instalar_componente skill 'Skill delegar-a-opencode' inst_skill 'Repite install.sh' "${P_SKILL[@]}"
+instalar_componente skill 'Skills delegar-a-opencode y delegar-a-codex' inst_skill 'Repite install.sh' "${P_SKILL[@]}"
 
 # Comandos /odd:* (spec 21 · S4): solo se reemplaza la carpeta odd; los comandos del usuario no se tocan.
 inst_comandos(){
@@ -619,6 +631,33 @@ done
 # gentle-ai deja gentle-orchestrator como default_agent; aquí se devuelve cerebro-oc (spec 20 · L8).
 if DEF_OUT="$(node "$CONFIG_ROOT/claude/agente-defecto.mjs" "$HOME/.config/opencode/opencode.jsonc" 2>&1)"; then ok "$DEF_OUT"; add_paso 'default_agent de OpenCode' 'OK'
 else warn "$DEF_OUT"; add_paso 'default_agent de OpenCode' 'aviso' "$(printf '%s' "$DEF_OUT" | head -n1)" 'node config/claude/agente-defecto.mjs ~/.config/opencode/opencode.jsonc'; fi
+
+# ---------------------------------------------------------------- 6b. Codex (spec codex · S6)
+step 'Codex (agentes, MCPs y hooks)'
+inst_codex(){
+  # Un solo script de Node fusiona config.toml, hooks.json y AGENTS.md y copia los agentes; calcula todo antes de
+  # escribir y deja copia en backups. Las copias de ~/.sistema-cerebro-agentes/codex/ son lo que compara el registro.
+  local salida rc l i
+  set +e
+  salida="$(node "${P_CODEX[0]}" instalar --codex-home "$CODEX_HOME_DIR" --hooks-dir "$SYSTEM_DIR/hooks" --backup-dir "$BACKUP_DIR" 2>&1)"
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then printf '%s\n' "$salida" | grep -m1 '^error: ' | sed 's/^error: //' >&2; return 1; fi
+  while IFS= read -r l; do
+    case "$l" in
+      aviso:\ *) warn "${l#aviso: }" ;; ok:\ *) ok "${l#ok: }" ;; igual:\ *) same "${l#igual: }" ;; ?*) note "$l" ;;
+    esac
+  done <<< "$salida"
+  mkdir -p "$CODEX_REF"
+  for ((i = 0; i < 8; i += 2)); do cp -f "${P_CODEX[$i]}" "${P_CODEX[$((i + 1))]}"; done
+}
+if [ "$HAY_CODEX" -eq 0 ]; then
+  warn 'Codex no está instalado: se omite (instálalo y repite)'
+  add_paso 'Codex' 'aviso' 'no está instalado; se omite' 'Instala Codex y repite install.sh'
+else
+  instalar_componente codex 'Codex (agentes, MCPs y hooks)' inst_codex 'Repite install.sh; si persiste, revisa que ~/.codex/config.toml sea TOML válido (copia en backups)' "${P_CODEX[@]}"
+  [ "$COMP_INSTALADO" -eq 1 ] && WARNINGS+=('En Codex, confía en los hooks nuevos con /hooks')
+fi
 
 # ---------------------------------------------------------------- 7. Arrancar servidor
 step 'Arrancando servidor local'

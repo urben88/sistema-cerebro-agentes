@@ -80,6 +80,19 @@ $hasBlock = (Test-Path -LiteralPath $claudeMd) -and ([System.IO.File]::ReadAllTe
 Test-Item $hasBlock 'Bloque gestionado en ~/.claude/CLAUDE.md' 'Ejecuta install.ps1'
 $skillOk = Test-Path -LiteralPath (Join-Path $UserHome '.claude\skills\delegar-a-opencode\SKILL.md')
 Test-Item $skillOk 'Skill delegar-a-opencode instalada' 'Ejecuta install.ps1'
+Test-Item (Test-Path -LiteralPath (Join-Path $UserHome '.claude\skills\delegar-a-codex\SKILL.md')) 'Skill delegar-a-codex instalada' 'Ejecuta install.ps1'
+
+Write-Step 'Codex (spec codex)'
+if (Get-Command codex -ErrorAction SilentlyContinue) {
+  $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserHome '.codex' }
+  $agentesCx = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'config\codex\agents') -Filter '*.toml' | ForEach-Object { $_.Name })
+  $faltanCx  = @($agentesCx | Where-Object { -not (Test-Path -LiteralPath (Join-Path $codexHome "agents\$_")) })
+  Test-Item ($faltanCx.Count -eq 0) "Agentes de Codex instalados ($($agentesCx.Count) en ~/.codex/agents)" "Faltan: $($faltanCx -join ', '). Ejecuta install.ps1"
+  $cfgCx = Join-Path $codexHome 'config.toml'
+  Test-Item ((Test-Path -LiteralPath $cfgCx) -and ([System.IO.File]::ReadAllText($cfgCx).Contains('# >>> sistema-cerebro-agentes >>>'))) 'Bloque gestionado en ~/.codex/config.toml' 'Ejecuta install.ps1'
+} else {
+  Write-Host '  [info] Codex no esta instalado: se omite su comprobacion' -ForegroundColor DarkGray
+}
 
 Write-Step 'Gentle AI y ODD (spec 20 y 21)'
 $versionGentle = '4.3.1'

@@ -85,6 +85,7 @@ try {
   else {
     prueba('-Check sin registro: todo se instalaría y no escribe nada', () => {
       assert.equal(r1.code, 0); assert.match(r1.out, /hooks: se instalar[ií]a/); assert.match(r1.out, /agentes-opencode: se instalar[ií]a/)
+      assert.match(r1.out, /skill: se instalar[ií]a/); assert.match(r1.out, /codex: (se instalar[ií]a|Codex no est)/)
       assert.equal(fs.existsSync(path.join(casa, '.sistema-cerebro-agentes')), false)
     })
     prueba('-Check explica las opciones nuevas', () => { assert.match(r1.out, win ? /-Reinstalar/ : /--reinstalar/); assert.match(r1.out, win ? /-SinVerificar/ : /--sin-verificar/) })
