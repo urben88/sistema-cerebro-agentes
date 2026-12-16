@@ -23,7 +23,7 @@ Cómo hacer que la suscripción de Claude (20 $) rinda al máximo, con las condi
 
 **Hábitos que estiran la ventana**
 
-1. `/clear` al cambiar de tarea — el mayor ahorro; el hub guarda el estado y lo devuelve, y Haiku deja una nota de última sesión que se carga sola al volver. El aviso de contexto (desde 100k tokens) sale en consola: es la señal para planear el `/clear`.
+1. `/clear` al cambiar de tarea — el mayor ahorro; el hub guarda el estado y lo devuelve, y Haiku deja una nota de última sesión que se carga sola al volver. El aviso de contexto (al 40 % de la ventana) sale en consola: es la señal para planear el `/clear`.
 2. Sin fanout: una sola cadena por tarea (preparación → ejecución → validación).
 3. Esfuerzo `medium` por defecto; `high` solo para el plan/diseño.
 4. Specs en archivo: el cerebro delega con un prompt corto que apunta a `docs/specs/NN.md`.

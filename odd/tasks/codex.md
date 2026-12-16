@@ -22,7 +22,7 @@ Rama: `feat/codex` · Base: `e717ff8` · Entrega: ask-on-risk · Tests: `node sc
     | `explorador-cx` | `gpt-6-luna` · low | Leer el repo barato antes de diseñar |
 
   - Backend fuera de Codex (lo dice cada agente y el AGENTS.md).
-  - `config/codex/AGENTS.md`: bloque gestionado para `~/.codex/AGENTS.md` con rol, reparto de la tabla, PLAN/EJECUTAR, estilo del sistema y español de España. Sin superar High salvo petición.
+  - `config/codex/AGENTS.md`: bloque gestionado para `~/.codex/AGENTS.md` con rol, reparto de la tabla, PLAN/EJECUTAR, estilo del sistema y español de España. Sin pasar de `medium` salvo petición (L1: «Astra en Low o Medium»).
 - **S3 MCPs en Codex.** «añadas mcps como Playwright, Ngram, en Codex. […] o Contex 7 alguno básico, pero tres o cuatro básicos que sean útiles, como el de Git, el de Git también debe estar.»
   - En `config.toml` de Codex: `engram` (mismo `engram.exe mcp --tools=agent` que Claude), `context7` (mismo paquete fijado que Claude, `@upstash/context7-mcp@2.2.5`), `playwright` (`@playwright/mcp`, versión fijada) y `git` (`mcp-server-git` con `uvx`, versión fijada).
 - **S4 Mismo sistema.** «Pero quiero reutilizar el mismo sistema»
@@ -45,7 +45,7 @@ Rama: `feat/codex` · Base: `e717ff8` · Entrega: ask-on-risk · Tests: `node sc
 | T4 | S5 | delegada · `retocador` (Sonnet · low) | hecho (skill-lint ok, test-skills pasa) | `abfcf09` |
 | T5 | S6 | delegada · `resolutor` (Sonnet · high, instalador) | hecho (test-codex 18 pruebas, diferencial -Check solo añade codex) | ver commit feat(install) |
 | T6 | S7 | delegada · `redactor` (Haiku · low) | hecho | ver commit docs(codex) |
-| V | S1–S7 | `analista` (Haiku · medium), riesgo item 5 (instalador) | pendiente | — |
+| V | S1–S7 | `analista` (Haiku · medium), riesgo item 5 (instalador) | hecho: S1–S7 cumplen; B1 (docs 100k) corregido | ver commit docs(context) |
 
 Ruta: delegada por coste (regla del CLAUDE.md del usuario), en una sola cadena. Riesgo: item 5 (instalador) y item 3 (formato de configuración de Codex del usuario).
 
