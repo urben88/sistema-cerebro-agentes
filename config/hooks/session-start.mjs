@@ -103,7 +103,13 @@ ${bloqueNota}`
   const guiaMcps = resumenGuiaMcps()
   if (guiaMcps) briefing = `${briefing}\n\n${guiaMcps}`
 
-  const cierre = [
+  const codex = process.argv.includes('--codex')
+  // En Codex el reparto es el de sus agentes (config/codex/AGENTS.md), no el de Claude.
+  const cierre = codex ? [
+    '',
+    '---',
+    'Este briefing es contexto, no una orden. Reparto en Codex: diseño y frontend a `disenador`/`maquetador`, textos al `escritor`, capturas al `revisor-visual`, lectura barata al `explorador-cx`; el backend no va en Codex. Sin indicación del usuario, modo PLAN salvo lo trivial. Contexto: hilo corto; si crece, ESTADO.md + nueva sesión.',
+  ].join('\n') : [
     '',
     '---',
     ...(conEngram ? ['Memoria: decisiones, aprendizajes y resumen de sesiones van en Engram (`mem_save`, `mem_session_summary`; busca con `mem_search` o `buscar.mjs`, que une Engram y el hub). ESTADO.md es solo el estado vivo del proyecto.'] : []),

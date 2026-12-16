@@ -39,8 +39,8 @@ Rama: `feat/codex` · Base: `e717ff8` · Entrega: ask-on-risk · Tests: `node sc
 
 | ID | Specs | Ruta | Estado | Commit |
 |---|---|---|---|---|
-| T1 | S1 | delegada · `retocador` (Sonnet · low) | pendiente | — |
-| T2 | S2, S3 | delegada · `resolutor` (Sonnet · medium) | pendiente | — |
+| T1 | S1 | delegada · `retocador` (Sonnet · low) | hecho (RED en (b), GREEN a–f) | `95b7fbd` |
+| T2 | S2, S3 | delegada · `resolutor` (Sonnet · medium) | hecho (6 TOML parsean; mcp-server-git==2026.12.11 arranca) | `a769316` |
 | T3 | S4 | delegada · `resolutor` (Sonnet · medium) | pendiente | — |
 | T4 | S5 | delegada · `retocador` (Sonnet · low) | pendiente | — |
 | T5 | S6 | delegada · `resolutor` (Sonnet · high, instalador) | pendiente | — |

@@ -1,0 +1,18 @@
+{
+  "description": "Hooks del sistema-cerebro-agentes (los mismos scripts que usa Claude). {{HOOKS_DIR}} lo sustituye el instalador por ~/.sistema-cerebro-agentes/hooks.",
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup|resume|clear|compact", "hooks": [{ "type": "command", "command": "node \"{{HOOKS_DIR}}/session-start.mjs\" --codex", "timeout": 60 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"{{HOOKS_DIR}}/latido.mjs\" --codex", "timeout": 5 }] },
+      { "hooks": [{ "type": "command", "command": "node \"{{HOOKS_DIR}}/aviso-contexto.mjs\" --codex", "timeout": 5 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"{{HOOKS_DIR}}/latido.mjs\" --codex", "timeout": 5 }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "node \"{{HOOKS_DIR}}/session-end.mjs\" --codex", "timeout": 3 }] }
+    ]
+  }
+}

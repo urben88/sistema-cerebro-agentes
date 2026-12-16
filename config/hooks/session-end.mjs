@@ -33,8 +33,10 @@ try {
   try { datos = JSON.parse(bruto || '{}') } catch { /* payload no JSON */ }
   const reason = datos.reason || 'other'
   const cwd = datos.cwd || process.cwd()
+  // Codex: el rollout no tiene el formato que resume Claude, y SessionEnd tiene 3 s de tope.
+  const codex = process.argv.includes('--codex')
   // Spec 23 · S3 · con Engram el resumen de sesión ya lo guarda Engram: no se gasta Haiku en repetirlo.
-  if (!engramDisponible()) {
+  if (!codex && !engramDisponible()) {
     try { lanzarResumen(datos.transcript_path, cwd) } catch { /* sin nota */ }
   }
   if (reason !== 'clear') process.exit(0)
@@ -43,7 +45,7 @@ try {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cwd, motivo: 'session-end (clear)', nota: '' }),
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(codex ? 1500 : 2500),
     })
   } catch { /* hub apagado */ }
   process.exit(0)

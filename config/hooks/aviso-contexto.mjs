@@ -9,6 +9,10 @@
  * Fuente del %: el que guarda la barra de estado por sesión (`temporal/contexto-pct.json`);
  * sin dato, tokens reales de la última respuesta del transcript ÷ tamaño de la ventana.
  *
+ * Con `--codex` (hooks.json de Codex): el % sale del rollout de Codex (`token_count`:
+ * `last_token_usage.input_tokens` ÷ `model_context_window`; respaldo: `context_window` del
+ * `model` del payload en `$CODEX_HOME/models_cache.json`), no de la barra de Claude.
+ *
  * Variables:
  *   CONTEXTO_AVISO_PCT  % de ventana que dispara el aviso (por defecto 40)
  *   CONTEXTO_VENTANA    tamaño de la ventana en tokens (por defecto 200000; 1000000 si el modelo es `[1m]`)
@@ -72,8 +76,38 @@ export function tamVentana(modelo = '', env = process.env) {
   return /\[1m\]/i.test(String(modelo)) ? 1000000 : 200000
 }
 
+/** Codex: último `token_count` del rollout → { tokens, ventana } (input_tokens ya incluye los cacheados). */
+export function ultimaRespuestaCodex(textoTranscript) {
+  const lineas = String(textoTranscript || '').split('\n')
+  for (let k = lineas.length - 1; k >= 0; k--) {
+    if (!lineas[k].includes('token_count')) continue
+    let e
+    try { e = JSON.parse(lineas[k]) } catch { continue }
+    const info = e?.payload?.type === 'token_count' && e.payload.info
+    const tokens = info && info.last_token_usage && info.last_token_usage.input_tokens
+    if (!tokens) continue
+    return { tokens, ventana: Number(info.model_context_window) || 0 }
+  }
+  return { tokens: 0, ventana: 0 }
+}
+
+/** Ventana de un modelo de Codex según `$CODEX_HOME/models_cache.json` (0 si no consta). */
+export function ventanaCodex(modelo, env = process.env) {
+  try {
+    const casa = env.CODEX_HOME || path.join(os.homedir(), '.codex')
+    const m = JSON.parse(fs.readFileSync(path.join(casa, 'models_cache.json'), 'utf8')).models
+    return Number(m.find((x) => x.slug === modelo)?.context_window) || 0
+  } catch { return 0 }
+}
+
 /** % de ventana usada: el de la barra para la sesión o, sin él, tokens del transcript ÷ ventana. */
-export function calcularPct({ sesion, transcript, modeloPayload = '', fichero = FICHERO_PCT, env = process.env }) {
+export function calcularPct({ sesion, transcript, modeloPayload = '', fichero = FICHERO_PCT, env = process.env, codex = false }) {
+  if (codex) {
+    if (!transcript || !fs.existsSync(transcript)) return null
+    const { tokens, ventana } = ultimaRespuestaCodex(trozo(transcript))
+    if (!tokens) return null
+    return { pct: (tokens / (ventana || ventanaCodex(modeloPayload, env) || tamVentana('', env))) * 100, tokens }
+  }
   try {
     const dato = JSON.parse(fs.readFileSync(fichero, 'utf8'))[sesion]
     if (dato && typeof dato.pct === 'number') return { pct: dato.pct, tokens: null }
@@ -110,7 +144,7 @@ async function principal() {
     try { datos = JSON.parse(bruto || '{}') } catch { /* sin payload */ }
     const sesion = String(datos.session_id || 'sin-sesion').slice(0, 80)
     const modeloPayload = typeof datos.model === 'string' ? datos.model : (datos.model?.id || '')
-    const res = calcularPct({ sesion, transcript: datos.transcript_path, modeloPayload })
+    const res = calcularPct({ sesion, transcript: datos.transcript_path, modeloPayload, codex: process.argv.includes('--codex') })
     if (!res || !debeAvisar(res.pct)) salir(null)
 
     // Un solo aviso por sesión; las marcas de más de 7 días se podan.
