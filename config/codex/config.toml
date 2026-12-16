@@ -1,0 +1,25 @@
+# Fragmento gestionado por sistema-cerebro-agentes (T5 lo fusiona en ~/.codex/config.toml).
+# En Windows, el instalador reescribe npx/uvx como command = "cmd" y args = ["/c", "npx", ...]
+# (Codex lanza los comandos sin shell y npx/uvx son .cmd/.exe de PATH).
+
+[agents]
+max_concurrent_threads_per_session = 3
+
+[mcp_servers.engram]
+command = "engram"
+args = ["mcp", "--tools=agent"]
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "--package=@upstash/context7-mcp@2.2.5", "--", "context7-mcp"]
+startup_timeout_sec = 30
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.87"]
+startup_timeout_sec = 30
+
+[mcp_servers.git]
+command = "uvx"
+args = ["mcp-server-git==2026.12.11"]
+startup_timeout_sec = 30
