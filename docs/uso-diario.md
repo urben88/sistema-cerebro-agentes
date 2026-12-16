@@ -6,6 +6,14 @@ Doble clic en `Cerebro.cmd` (Windows) o en `scripts/consola.sh` (macOS/Linux): a
 
 Detalle y ajustes: [consola.md](consola.md).
 
+## Diseñar con Codex
+
+Codex es el equipo creativo: diseño de UI, frontend y texto. El backend no va a Codex.
+
+- **Desde Codex**: abre `codex` en la carpeta del proyecto y pide, por ejemplo, «usa el disenador para la página de precios».
+- **Desde Claude**: pide «usa Codex para…». Claude lanza `codex exec` con el agente adecuado y te resume el resultado.
+- **Primera vez**: Codex pide confiar en los hooks nuevos. Escribe `/hooks` y confíalos.
+
 ## Lo básico
 
 1. Abre **Claude Code dentro de la carpeta del proyecto** (`cd mi-proyecto && claude`).

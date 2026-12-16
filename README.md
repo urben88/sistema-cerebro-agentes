@@ -65,6 +65,7 @@ El puente entre capas es **[opencode-mcp](https://github.com/AlaeddineMessari/op
 - **Node.js ≥ 22** — [nodejs.org](https://nodejs.org)
 - **OpenCode V2** — [opencode.ai](https://opencode.ai) con el proveedor **DeepSeek** conectado (`opencode auth login` o `/connect`). *(El instalador añade su propio servidor OpenCode V1 aislado en `~/.sistema-cerebro-agentes/server` para el MCP; tu TUI no se toca.)*
 - **Claude Code** — [claude.com/claude-code](https://claude.com/claude-code) con tu suscripción.
+- **Codex** (opcional) — equipo creativo de diseño y texto. Si no está en el PATH, `install` avisa y sigue. Ver [docs/specs/27-codex.md](docs/specs/27-codex.md).
 - **Docker Desktop** — para el hub.
 - **Go ≥ 1.25.10** (solo Windows) — para instalar [Gentle AI](https://github.com/Gentleman-Programming/gentle-ai) con `go install`. Si falta, `install` avisa con el comando exacto y sigue sin Gentle AI. En macOS y Linux se usa el script oficial.
 - **Git** — para clonar y actualizar.
@@ -187,6 +188,7 @@ sistema-cerebro-agentes/
 ├── uninstall.ps1 / uninstall.sh      ← desinstaladores (conservan memoria y backups)
 ├── config/
 │   ├── claude/                       ← agente cerebro + subagentes, CLAUDE.md, comandos /odd:*, permisos, skill de delegación
+│   ├── codex/                        ← equipo creativo de Codex (agentes, MCPs, hooks, AGENTS.md)
 │   ├── opencode/agents/              ← agentes DeepSeek por esfuerzo (+ local)
 │   ├── hub/                          ← Cerebro Hub: backend, panel, plantillas, reglas, Dockerfile
 │   ├── hooks/                        ← hooks de contexto y CLI `estado`

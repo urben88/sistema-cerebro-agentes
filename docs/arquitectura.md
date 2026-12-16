@@ -17,6 +17,7 @@ Dos puertas de entrada, un hub común y una capa de ejecución barata:
   │                                                                                 │
   └──── PUERTA 2 · sin Claude (cuota agotada) ──────────────────────────────────────┤
         OpenCode TUI → `cerebro-oc` (DeepSeek · max): specs y delegación en el resto │
+        Codex (puerta 3, aparte del hub): `explorador-cx` · `disenador` · `maquetador` · `escritor` · `revisor-visual`
                                                                                     ▼
 ┌─────────────────────────── CEREBRO HUB (app local, Docker) ────────────────────────┐
 │  hub (Node sin deps, 127.0.0.1:4597)                                                │
@@ -53,6 +54,7 @@ Dos puertas de entrada, un hub común y una capa de ejecución barata:
 | Cerebro Hub (app + panel) | `~/.sistema-cerebro-agentes/hub/` (nativo) o contenedor `cerebro-hub` | ídem |
 | Memoria y logs del hub | `~/.sistema-cerebro-agentes/hub-data/` | se crea sola |
 | Servidor OpenCode V1 + lanzador del MCP | `~/.sistema-cerebro-agentes/server/` y `launcher.*` | ídem |
+| Codex: agentes, bloque en `config.toml`, `hooks.json` y `AGENTS.md` | `~/.codex/agents/`, `~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.codex/AGENTS.md` | `install.ps1` / `install.sh` (si hay `codex` en el PATH) |
 
 ## Flujo de una tarea (con Claude)
 
@@ -71,6 +73,15 @@ Dos puertas de entrada, un hub común y una capa de ejecución barata:
 - **Aviso de contexto** (`aviso-contexto.mjs`): avisa una sola vez por sesión (sin bloquear) cuando el contexto llega al 40 % de la ventana (`CONTEXTO_AVISO_PCT`; el % lo guarda la barra de estado, o se calcula con los tokens del transcript ÷ `CONTEXTO_VENTANA`), y lo muestra también en la consola del usuario.
 - **Freno a bucles de error** (`errores-repetidos.mjs`): si el mismo comando de Bash falla 2 veces seguidas avisa al modelo (y a la 3.ª al usuario); un éxito reinicia la cuenta.
 - **Nota de última sesión** (`session-end.mjs` → `resumir-sesion.mjs`): al cerrar o hacer `/clear`, Haiku resume la sesión en ≤ 5 líneas en `hub-data/memoria/ultima-sesion/<proyecto>.md`; `session-start.mjs` la carga al volver.
+
+## Codex (spec 27)
+
+- **Equipo creativo**: `explorador-cx`, `disenador`, `maquetador`, `escritor` y `revisor-visual` (en `~/.codex/agents/`). Cubren diseño, frontend y texto; el backend es de Claude.
+- **MCPs** en `~/.codex/config.toml`: `engram`, `context7`, `playwright` y `git`.
+- **Hooks compartidos**: `~/.codex/hooks.json` llama a los mismos scripts de `hooks/` con `--codex` (arranque, aviso de contexto, latido, cierre). No hay copias.
+- **Instalación**: `install` copia los agentes, pone un bloque gestionado en `config.toml` (con copia de seguridad) y en `AGENTS.md`, y fusiona `hooks.json` sin tocar tus claves ni tus hooks. Si no hay `codex` en el PATH, lo avisa y sigue.
+- **Paso manual**: la primera vez, Codex pide confiar en los hooks nuevos. Ejecuta `/hooks` y confíalos.
+- Detalle: [docs/specs/27-codex.md](specs/27-codex.md).
 
 ## Ciclo de vida de los servicios
 

@@ -44,7 +44,7 @@ Rama: `feat/codex` · Base: `e717ff8` · Entrega: ask-on-risk · Tests: `node sc
 | T3 | S4 | delegada · `resolutor` (Sonnet · medium) | hecho (RED sin hooks.json, GREEN a–e, diferencial Claude sin cambios) | `9df2d33` |
 | T4 | S5 | delegada · `retocador` (Sonnet · low) | hecho (skill-lint ok, test-skills pasa) | `abfcf09` |
 | T5 | S6 | delegada · `resolutor` (Sonnet · high, instalador) | hecho (test-codex 18 pruebas, diferencial -Check solo añade codex) | ver commit feat(install) |
-| T6 | S7 | delegada · `redactor` (Haiku · low) | pendiente | — |
+| T6 | S7 | delegada · `redactor` (Haiku · low) | hecho | ver commit docs(codex) |
 | V | S1–S7 | `analista` (Haiku · medium), riesgo item 5 (instalador) | pendiente | — |
 
 Ruta: delegada por coste (regla del CLAUDE.md del usuario), en una sola cadena. Riesgo: item 5 (instalador) y item 3 (formato de configuración de Codex del usuario).
