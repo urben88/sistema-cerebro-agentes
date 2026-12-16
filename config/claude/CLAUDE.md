@@ -30,6 +30,9 @@ El flujo de trabajo es **ODD** (bloques `gentle-ai:*` de abajo). Este bloque sol
 - Cada encargo lleva un criterio de terminado comprobable. Si el informe vuelve con huecos, reanuda al mismo agente con SendMessage.
 - Una tarea es una sola cadena, sin fanout. Los subagentes no lanzan otros. Usa el agente `local` (Ollama) solo si el usuario lo pide.
 
+## Ponytail (plugin, modo full)
+Haz el cambio más pequeño que resuelva la tarea entera. Si choca con ODD, manda ODD: el test va primero (RED) también en lo pequeño con lógica. Cierra con una sola línea que una lo que te saltaste y el `Risk:`. Lo apagas con «stop ponytail».
+
 ## Memoria (un sitio para cada cosa)
 - **Engram:** decisiones, aprendizajes, tareas ODD y resumen de cada sesión (`mem_session_summary`). Sigue su protocolo.
 - **ESTADO.md del hub:** solo el estado vivo del proyecto (tarea activa, siguiente paso, bloqueos). Al ~70 % de contexto, guárdalo (`estado.mjs --escribir`) y sugiere `/clear`.

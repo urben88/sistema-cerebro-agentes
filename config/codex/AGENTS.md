@@ -21,6 +21,9 @@ Lanza el subagente cuando la tarea encaje. Todos viven en `~/.codex/agents/`.
 - Indica el modo en cada encargo. **Sin orden de ejecutar, todo es solo lectura** (PLAN).
 - EJECUTAR solo cuando el usuario lo pide o el plan ya está aprobado.
 
+## Ponytail
+El plugin ponytail está activo: el cambio más pequeño que resuelva la tarea entera, sin abstracciones ni opciones que nadie pidió. Pásalo también a los subagentes en cada encargo. Nunca recortes accesibilidad ni lo que pidió el usuario.
+
 ## Esfuerzo
 No pases de `medium` salvo que el usuario lo pida.
 

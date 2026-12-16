@@ -94,6 +94,19 @@ foreach ($skill in @('delegar-a-opencode', 'delegar-a-codex')) {
   }
 }
 
+# 3-ponytail. Plugin ponytail (spec 29) y su marketplace, en Claude Code y Codex.
+# Va antes de 3-codex: Codex guarda su marketplace dentro de nuestro bloque de config.toml.
+if (Get-Command claude -ErrorAction SilentlyContinue) {
+  $pu = Invoke-Cli 'claude' @('plugin', 'uninstall', 'ponytail@ponytail')
+  Invoke-Cli 'claude' @('plugin', 'marketplace', 'remove', 'ponytail') | Out-Null
+  if ($pu.Code -eq 0) { Write-Ok 'Plugin ponytail retirado de Claude Code' }
+}
+if (Get-Command codex -ErrorAction SilentlyContinue) {
+  $pc = Invoke-Cli 'cmd' @('/d', '/c', 'codex plugin remove ponytail@ponytail <NUL')
+  Invoke-Cli 'cmd' @('/d', '/c', 'codex plugin marketplace remove ponytail <NUL') | Out-Null
+  if ($pc.Code -eq 0) { Write-Ok 'Plugin ponytail retirado de Codex' }
+}
+
 # 3-codex. Codex: bloques gestionados de config.toml y AGENTS.md, hooks propios de hooks.json y los 5 agentes
 # (lo tuyo se conserva). Usa el mismo script que install, con copia de seguridad.
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserHome '.codex' }
@@ -104,6 +117,17 @@ if (Test-Path -LiteralPath $codexHome) {
     if ($l -match '^aviso: (.*)$') { Write-Warn $Matches[1] } elseif ($l -match '^ok: (.*)$') { Write-Ok $Matches[1] } else { Write-Note $l }
   }
   if ($cx.Code -ne 0) { Write-Warn "No se pudo limpiar Codex en $codexHome (revisa ~/.codex a mano)" }
+}
+
+# 3-rtk. rtk (spec 28): quita su hook, RTK.md y el @RTK.md de Claude Code y Codex; el programa se queda.
+if (Get-Command rtk -ErrorAction SilentlyContinue) {
+  $ru = Invoke-Cli 'cmd' @('/d', '/c', 'rtk init -g --uninstall <NUL')
+  if ($ru.Code -eq 0) { Write-Ok 'rtk retirado de Claude Code' } else { Write-Warn 'No se pudo retirar rtk de Claude Code (rtk init -g --uninstall)' }
+  if (Test-Path -LiteralPath $codexHome) {
+    $rx = Invoke-Cli 'cmd' @('/d', '/c', 'rtk init -g --codex --uninstall <NUL')
+    if ($rx.Code -eq 0) { Write-Ok 'rtk retirado de Codex' } else { Write-Warn 'No se pudo retirar rtk de Codex (rtk init -g --codex --uninstall)' }
+  }
+  Write-Note 'El programa rtk se conserva: "winget uninstall rtk-ai.rtk" si quieres quitarlo.'
 }
 
 # 3a. Comandos /odd:* (solo la carpeta odd; los comandos del usuario se conservan)

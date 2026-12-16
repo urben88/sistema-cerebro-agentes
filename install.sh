@@ -5,6 +5,8 @@
 #   --force          no pregunta: lo cambiado a mano se conserva y se avisa en el resumen
 #   --reinstalar     ignora el registro y reinstala todos los componentes
 #   --sin-verificar  no ejecuta verificar --smoke al terminar
+# Instala rtk y lo activa en Claude Code y Codex para resumir la salida de los comandos (SIN_RTK=1 lo salta),
+# y el plugin ponytail en los dos (SIN_PONYTAIL=1 lo salta).
 # Lleva un registro de lo instalado (~/.sistema-cerebro-agentes/instalado.json): solo actualiza
 # lo que cambió en el repo y pregunta antes de pisar lo que se cambió a mano. Un error en un
 # paso no corta los demás; lo que falla a medias se restaura desde su copia. Todo queda en
@@ -20,6 +22,7 @@ LAUNCHER="$SYSTEM_DIR/launcher.sh"
 VERSION_SERVIDOR="1.18.35"
 VERSION_GENTLE="4.3.1"
 VERSION_PLUGIN_OC="2.0.4"
+VERSION_PONYTAIL="5.4.0"
 VERSION_SISTEMA="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
 MARKER_BEGIN='<!-- BEGIN sistema-cerebro-agentes -->'
 MARKER_END='<!-- END sistema-cerebro-agentes -->'
@@ -259,6 +262,9 @@ fi
 if [ "$CHECK" -eq 1 ]; then
   step 'Qué haría install con cada componente'
   if [ -f "$REGISTRO" ]; then note "Registro: $REGISTRO"; else note 'Sin registro de instalación previa: se instalaría todo'; fi
+  if [ -n "${SIN_RTK:-}" ]; then note "rtk: SIN_RTK, se saltaría"
+  elif command -v rtk >/dev/null 2>&1; then note "rtk: instalado; se activaría en Claude Code y Codex (rtk init -g)"
+  else note "rtk: se instalaría (brew o install.sh de rtk) y se activaría en Claude Code y Codex"; fi
   for n in "${COMPONENTES[@]}"; do
     if [ "$n" = codex ] && [ "$HAY_CODEX" -eq 0 ]; then note "$n: Codex no está instalado: se omitiría (instálalo y repite)"; continue; fi
     PS=(); while IFS= read -r l; do PS+=("$l"); done < <(pares_de "$n")
@@ -593,6 +599,16 @@ else
   claude plugin marketplace add jarrodwatts/claude-hud >/dev/null 2>&1 || true
   if claude plugin install claude-hud@claude-hud >/dev/null 2>&1; then ok 'Plugin claude-hud instalado (barra de estado)'; else note 'No se pudo instalar claude-hud; se usa el indicador propio'; fi
 fi
+# Ponytail (spec 29): plugin entero; su hook SubagentStart pone sus reglas también en cada subagente.
+# Versión fijada en el marketplace (#v...); el tablero (ledger) se apaga.
+# shortcut: un marketplace ya añadido no cambia de versión al subir VERSION_PONYTAIL; quítalo con uninstall y repite.
+if [ -n "${SIN_PONYTAIL:-}" ]; then
+  note 'SIN_PONYTAIL: no se instala ponytail en Claude Code'
+else
+  claude plugin marketplace add "DietrichGebert/ponytail#v$VERSION_PONYTAIL" >/dev/null 2>&1 || true
+  if claude plugin install ponytail@ponytail --config ledger=false >/dev/null 2>&1; then ok "Plugin ponytail $VERSION_PONYTAIL en Claude Code (también en los subagentes)"; add_paso 'ponytail (Claude Code)' 'OK'
+  else warn 'No se pudo instalar ponytail en Claude Code'; add_paso 'ponytail (Claude Code)' 'aviso' 'claude plugin install falló' 'claude plugin install ponytail@ponytail --config ledger=false'; fi
+fi
 if MERGE_OUT="$(node "$SYSTEM_DIR/hub/settings-merge.mjs" "$SYSTEM_DIR/hooks" 2>&1)"; then
   ok "$MERGE_OUT"; add_paso 'settings.json (hooks y esfuerzos)' 'OK'
 else
@@ -657,6 +673,52 @@ if [ "$HAY_CODEX" -eq 0 ]; then
 else
   instalar_componente codex 'Codex (agentes, MCPs y hooks)' inst_codex 'Repite install.sh; si persiste, revisa que ~/.codex/config.toml sea TOML válido (copia en backups)' "${P_CODEX[@]}"
   [ "$COMP_INSTALADO" -eq 1 ] && WARNINGS+=('En Codex, confía en los hooks nuevos con /hooks')
+  # Ponytail en Codex (spec 29). </dev/null: sin preguntas aunque haya terminal.
+  if [ -n "${SIN_PONYTAIL:-}" ]; then
+    note 'SIN_PONYTAIL: no se instala ponytail en Codex'
+  else
+    codex plugin marketplace add "DietrichGebert/ponytail@v$VERSION_PONYTAIL" </dev/null >/dev/null 2>&1 || true
+    if codex plugin add ponytail@ponytail </dev/null >/dev/null 2>&1; then ok "Plugin ponytail $VERSION_PONYTAIL en Codex"; add_paso 'ponytail (Codex)' 'OK'; WARNINGS+=('En Codex, confía en los hooks de ponytail con /hooks')
+    else warn 'No se pudo instalar ponytail en Codex'; add_paso 'ponytail (Codex)' 'aviso' 'codex plugin add falló' 'codex plugin add ponytail@ponytail'; fi
+  fi
+fi
+
+# ---------------------------------------------------------------- 6c. rtk (spec 28): menos tokens en la salida de comandos
+# rtk (github.com/rtk-ai/rtk) reescribe los comandos de Bash (git status -> rtk git status) con un hook PreToolUse
+# y resume su salida. Va después de 5b y 6b: settings-merge.mjs e instalar-codex.mjs conservan los hooks ajenos.
+step 'rtk (menos tokens en Claude Code y Codex)'
+# Hay otro "rtk" (Rust Type Kit): el bueno es el que admite init --codex.
+rtk_ok(){ command -v rtk >/dev/null 2>&1 && rtk init --help 2>/dev/null | grep -- '--codex' >/dev/null; }
+if [ -n "${SIN_RTK:-}" ]; then
+  note 'SIN_RTK: no se instala ni se activa rtk'
+  add_paso 'rtk' 'sin cambios' 'SIN_RTK'
+else
+  RTK_NUEVO=0
+  if ! rtk_ok; then
+    note 'Instalando rtk'
+    if command -v brew >/dev/null 2>&1; then brew install rtk >/dev/null 2>&1 || true
+    elif command -v curl >/dev/null 2>&1; then curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh >/dev/null 2>&1 || true
+    fi
+    export PATH="$HOME/.local/bin:$PATH"
+    rtk_ok && RTK_NUEVO=1
+  fi
+  if ! rtk_ok; then
+    warn 'rtk no está instalado: Claude y Codex siguen sin él'
+    add_paso 'rtk' 'aviso' 'no se pudo instalar' 'brew install rtk (o el install.sh de rtk-ai/rtk) y repite install.sh'
+  else
+    RTK_FALLOS=()
+    # </dev/null: sin preguntas aunque haya terminal (Codex no admite --auto-patch).
+    if rtk init -g --agent claude --auto-patch </dev/null >/dev/null 2>&1; then ok 'rtk activo en Claude Code (hook PreToolUse y RTK.md)'; else RTK_FALLOS+=('Claude Code'); fi
+    if [ "$HAY_CODEX" -eq 1 ]; then
+      if rtk init -g --codex </dev/null >/dev/null 2>&1; then ok 'rtk activo en Codex (hook PreToolUse y RTK.md)'; else RTK_FALLOS+=('Codex'); fi
+    fi
+    if [ "${#RTK_FALLOS[@]}" -gt 0 ]; then add_paso 'rtk' 'error' "no se pudo activar en ${RTK_FALLOS[*]}" 'rtk init -g --agent claude --auto-patch / rtk init -g --codex'
+    else add_paso 'rtk' 'OK' "$(rtk --version 2>/dev/null)"; fi
+    if [ "$RTK_NUEVO" -eq 1 ]; then
+      WARNINGS+=('Reinicia Claude Code y Codex para que usen rtk')
+      [ "$HAY_CODEX" -eq 1 ] && WARNINGS+=('En Codex, confía en el hook de rtk con /hooks')
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------- 7. Arrancar servidor

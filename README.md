@@ -66,6 +66,8 @@ El puente entre capas es **[opencode-mcp](https://github.com/AlaeddineMessari/op
 - **OpenCode V2** — [opencode.ai](https://opencode.ai) con el proveedor **DeepSeek** conectado (`opencode auth login` o `/connect`). *(El instalador añade su propio servidor OpenCode V1 aislado en `~/.sistema-cerebro-agentes/server` para el MCP; tu TUI no se toca.)*
 - **Claude Code** — [claude.com/claude-code](https://claude.com/claude-code) con tu suscripción.
 - **Codex** (opcional) — equipo creativo de diseño y texto. Si no está en el PATH, `install` avisa y sigue. Ver [docs/specs/27-codex.md](docs/specs/27-codex.md).
+- **rtk** (lo instala `install`) — resume la salida de los comandos en Claude Code y Codex para gastar menos tokens. `SIN_RTK=1` lo salta. Ver [docs/specs/28-rtk.md](docs/specs/28-rtk.md).
+- **ponytail** (lo instala `install`): plugin de Claude Code y Codex que obliga a hacer el cambio más pequeño que resuelve la tarea, también en los subagentes. `SIN_PONYTAIL=1` lo salta. Ver [docs/specs/29-ponytail.md](docs/specs/29-ponytail.md).
 - **Docker Desktop** — para el hub.
 - **Go ≥ 1.25.10** (solo Windows) — para instalar [Gentle AI](https://github.com/Gentleman-Programming/gentle-ai) con `go install`. Si falta, `install` avisa con el comando exacto y sigue sin Gentle AI. En macOS y Linux se usa el script oficial.
 - **Git** — para clonar y actualizar.

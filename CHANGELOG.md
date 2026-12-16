@@ -5,6 +5,14 @@ Versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Añadido (spec 29 · ponytail)
+
+- **Ponytail por defecto**: `install` instala el plugin [ponytail](https://github.com/DietrichGebert/ponytail) 5.4.0 en Claude Code y Codex. Obliga a hacer el cambio más pequeño que resuelve la tarea, y su hook `SubagentStart` lo aplica también a los subagentes. Si choca con ODD, manda ODD. El tablero va apagado. `uninstall` lo quita; `SIN_PONYTAIL=1` lo salta.
+
+### Añadido (spec 28 · rtk)
+
+- **rtk siempre activo**: `install` instala [rtk](https://github.com/rtk-ai/rtk) y lo activa en Claude Code y Codex (`rtk init -g`). Un hook resume la salida de los comandos de Bash y ahorra tokens. `uninstall` lo retira de los dos y deja el programa. `SIN_RTK=1` lo salta.
+
 ### Cambiado
 
 - **DeepSeek solo si lo pides** (D36): en el modo cerebro, el código lo hacen los subagentes de Claude (`retocador`, `resolutor`, `ayudante`). OpenCode y DeepSeek solo entran si los pides en la tarea («usa DeepSeek», «con OpenCode»). La skill `delegar-a-opencode` ya no se activa con cualquier código.

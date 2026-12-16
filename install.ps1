@@ -15,6 +15,8 @@
       prudentes de Claude.
    7. Instala los agentes de OpenCode (por esfuerzo) y retira los antiguos.
       Si Codex esta instalado, tambien sus agentes, MCPs y hooks (~/.codex; bloques gestionados).
+      Instala rtk (winget) y lo activa en Claude Code y Codex para resumir la salida de los comandos
+      (SIN_RTK=1 lo salta), y el plugin ponytail en los dos (SIN_PONYTAIL=1 lo salta).
    8. Levanta el stack Docker (hub), retira el contenedor antiguo de Laya y registra el autoarranque.
    9. Arranca el servidor local (lo reinicia si Gentle AI se ha reinstalado).
   10. Ejecuta verificar -Smoke.
@@ -61,6 +63,7 @@ $LauncherPath   = Join-Path $SystemDir 'launcher.ps1'
 $VersionServidor = '1.18.35'
 $VersionGentle   = '4.3.1'
 $VersionPluginOc = '2.0.4'
+$VersionPonytail = '5.4.0'
 $VersionSistema = ([System.IO.File]::ReadAllText((Join-Path $RepoRoot 'VERSION'))).Trim()
 $MarkerBegin    = '<!-- BEGIN sistema-cerebro-agentes -->'
 $MarkerEnd      = '<!-- END sistema-cerebro-agentes -->'
@@ -349,6 +352,9 @@ if ($fatal.Count -gt 0) {
 if ($Check) {
   Write-Step 'Que haria install con cada componente'
   if (Test-Path -LiteralPath $Registro) { Write-Note "Registro: $Registro" } else { Write-Note 'Sin registro de instalacion previa: se instalaria todo' }
+  if ($env:SIN_RTK) { Write-Note 'rtk: SIN_RTK, se saltaria' }
+  elseif (Get-Command rtk -ErrorAction SilentlyContinue) { Write-Note 'rtk: instalado; se activaria en Claude Code y Codex (rtk init -g)' }
+  else { Write-Note 'rtk: se instalaria con winget y se activaria en Claude Code y Codex' }
   foreach ($n in $Comp.Keys) {
     if ($n -eq 'codex' -and -not $HayCodex) { Write-Note "${n}: Codex no esta instalado: se omitiria (instalalo y repite)"; continue }
     switch (Get-Estado $n $Comp[$n]) {
@@ -666,6 +672,16 @@ else {
   $hud = Invoke-Cli 'claude' @('plugin', 'install', 'claude-hud@claude-hud')
   if ($hud.Code -eq 0) { Write-Ok 'Plugin claude-hud instalado (barra de estado)' } else { Write-Note 'No se pudo instalar claude-hud; se usa el indicador propio' }
 }
+# Ponytail (spec 29): plugin entero; su hook SubagentStart pone sus reglas tambien en cada subagente.
+# Version fijada en el marketplace (#v...); el tablero (ledger) se apaga.
+# shortcut: un marketplace ya anadido no cambia de version al subir $VersionPonytail; quitalo con uninstall y repite.
+if ($env:SIN_PONYTAIL) { Write-Note 'SIN_PONYTAIL: no se instala ponytail en Claude Code' }
+else {
+  Invoke-Cli 'claude' @('plugin', 'marketplace', 'add', "DietrichGebert/ponytail#v$VersionPonytail") | Out-Null
+  $pt = Invoke-Cli 'claude' @('plugin', 'install', 'ponytail@ponytail', '--config', 'ledger=false')
+  if ($pt.Code -eq 0) { Write-Ok "Plugin ponytail $VersionPonytail en Claude Code (tambien en los subagentes)"; Add-Paso 'ponytail (Claude Code)' 'OK' }
+  else { Write-Warn 'No se pudo instalar ponytail en Claude Code'; Add-Paso 'ponytail (Claude Code)' 'aviso' (($pt.Output.Trim() -split "`n")[0]) 'claude plugin install ponytail@ponytail --config ledger=false' }
+}
 $mergeRes = Invoke-Cli 'node' @((Join-Path $hubDst 'settings-merge.mjs'), $hooksDst)
 if ($mergeRes.Code -eq 0) { Write-Ok ($mergeRes.Output.Trim()); Add-Paso 'settings.json (hooks y esfuerzos)' 'OK' }
 else { Write-Err 'No se pudo actualizar settings.json'; Write-Host $mergeRes.Output -ForegroundColor DarkGray; Add-Paso 'settings.json (hooks y esfuerzos)' 'error' (($mergeRes.Output.Trim() -split "`n")[0]) "Revisa que ~/.claude/settings.json sea JSON valido (copia en $BackupDir) y repite install.ps1" }
@@ -730,6 +746,74 @@ if (-not $HayCodex) {
     for ($i = 0; $i -lt 8; $i += 2) { Copy-Item -LiteralPath $Comp['codex'][$i] -Destination $Comp['codex'][$i + 1] -Force }
   } 'Repite install.ps1; si persiste, revisa que ~/.codex/config.toml sea TOML valido (copia en backups)'
   if ($codexNuevo) { $warnings.Add('En Codex, confia en los hooks nuevos con /hooks') }
+  # Ponytail en Codex (spec 29). <NUL: sin preguntas aunque haya consola.
+  if ($env:SIN_PONYTAIL) { Write-Note 'SIN_PONYTAIL: no se instala ponytail en Codex' }
+  else {
+    Invoke-Cli 'cmd' @('/d', '/c', "codex plugin marketplace add DietrichGebert/ponytail@v$VersionPonytail <NUL") | Out-Null
+    $pc = Invoke-Cli 'cmd' @('/d', '/c', 'codex plugin add ponytail@ponytail <NUL')
+    if ($pc.Code -eq 0) { Write-Ok "Plugin ponytail $VersionPonytail en Codex"; Add-Paso 'ponytail (Codex)' 'OK'; $warnings.Add('En Codex, confia en los hooks de ponytail con /hooks') }
+    else { Write-Warn 'No se pudo instalar ponytail en Codex'; Add-Paso 'ponytail (Codex)' 'aviso' (($pc.Output.Trim() -split "`n")[0]) 'codex plugin add ponytail@ponytail' }
+  }
+}
+
+# ---------------------------------------------------------------- 6c. rtk (spec 28): menos tokens en la salida de comandos
+# rtk (github.com/rtk-ai/rtk) reescribe los comandos de Bash (git status -> rtk git status) con un hook PreToolUse
+# y resume su salida. Va despues de 5b y 6b: settings-merge.mjs e instalar-codex.mjs conservan los hooks ajenos.
+# rtk init es idempotente y escribe en el perfil real (ignora HOME), con su propia copia settings.json.bak.
+Write-Step 'rtk (menos tokens en Claude Code y Codex)'
+function Test-Rtk {
+  # Hay otro "rtk" (Rust Type Kit): el bueno es el que admite init --codex.
+  if (-not (Get-Command rtk -ErrorAction SilentlyContinue)) { return $false }
+  return ((Invoke-Cli 'rtk' @('init', '--help')).Output -match '--codex')
+}
+if ($env:SIN_RTK) {
+  Write-Note 'SIN_RTK: no se instala ni se activa rtk'
+  Add-Paso 'rtk' 'sin cambios' 'SIN_RTK'
+} else {
+  $rtkNuevo = $false
+  if (-not (Test-Rtk) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Write-Note 'Instalando rtk con winget (rtk-ai.rtk)'
+    $w = Invoke-Cli 'winget' @('install', '--id', 'rtk-ai.rtk', '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
+    # winget deja rtk en un PATH nuevo; esta sesion no lo ve hasta recargarlo.
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    $rtkNuevo = Test-Rtk
+    if (-not $rtkNuevo) { Write-Host $w.Output -ForegroundColor DarkGray }
+  }
+  if (-not (Test-Rtk)) {
+    Write-Warn 'rtk no esta instalado: Claude y Codex siguen sin el'
+    Add-Paso 'rtk' 'aviso' 'no se pudo instalar' 'winget install rtk-ai.rtk y repite install.ps1'
+  } else {
+    # Las sesiones lanzadas desde un programa abierto antes de winget (terminal, VS Code) no ven su PATH nuevo
+    # y el hook falla con "rtk: command not found". ~/.local/bin ya esta en el PATH de todas: se enlaza ahi.
+    # shortcut: enlace duro; tras "winget upgrade" sigue en la version vieja hasta repetir install.
+    $localBin = Join-Path $UserHome '.local\bin'
+    $rtkWinget = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\rtk-ai.rtk_*\rtk.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($rtkWinget -and (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $localBin)) {
+      $rtkLink = Join-Path $localBin 'rtk.exe'
+      try {
+        New-Item -ItemType Directory -Force -Path $localBin | Out-Null
+        if (Test-Path -LiteralPath $rtkLink) { Remove-Item -LiteralPath $rtkLink -Force }
+        New-Item -ItemType HardLink -Path $rtkLink -Target $rtkWinget.FullName | Out-Null
+        Write-Ok "rtk enlazado en $rtkLink (lo ven tambien las sesiones ya abiertas)"
+      } catch { Write-Warn "No se pudo enlazar rtk en ${localBin}: reinicia la terminal o VS Code desde la que abres Claude" }
+    }
+    $fallos = @()
+    # <NUL: sin preguntas aunque haya consola (Codex no admite --auto-patch).
+    $rc = Invoke-Cli 'cmd' @('/d', '/c', 'rtk init -g --agent claude --auto-patch <NUL')
+    if ($rc.Code -eq 0) { Write-Ok 'rtk activo en Claude Code (hook PreToolUse y RTK.md)' }
+    else { $fallos += 'Claude Code'; Write-Host $rc.Output -ForegroundColor DarkGray }
+    if ($HayCodex) {
+      $rx = Invoke-Cli 'cmd' @('/d', '/c', 'rtk init -g --codex <NUL')
+      if ($rx.Code -eq 0) { Write-Ok 'rtk activo en Codex (hook PreToolUse y RTK.md)' }
+      else { $fallos += 'Codex'; Write-Host $rx.Output -ForegroundColor DarkGray }
+    }
+    if ($fallos.Count) { Add-Paso 'rtk' 'error' ("no se pudo activar en " + ($fallos -join ' y ')) 'rtk init -g --agent claude --auto-patch / rtk init -g --codex' }
+    else { Add-Paso 'rtk' 'OK' ((Invoke-Cli 'rtk' @('--version')).Output.Trim()) }
+    if ($rtkNuevo) {
+      $warnings.Add('Reinicia Claude Code y Codex para que usen rtk')
+      if ($HayCodex) { $warnings.Add('En Codex, confia en el hook de rtk con /hooks') }
+    }
+  }
 }
 
 # ---------------------------------------------------------------- 7. Arrancar servidor

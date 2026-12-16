@@ -75,6 +75,17 @@ for skill in delegar-a-opencode delegar-a-codex; do
   fi
 done
 
+# 3-ponytail. Plugin ponytail (spec 29) y su marketplace, en Claude Code y Codex.
+# Va antes de 3-codex: Codex guarda su marketplace dentro de nuestro bloque de config.toml.
+if command -v claude >/dev/null 2>&1; then
+  if claude plugin uninstall ponytail@ponytail >/dev/null 2>&1; then ok 'Plugin ponytail retirado de Claude Code'; fi
+  claude plugin marketplace remove ponytail >/dev/null 2>&1 || true
+fi
+if command -v codex >/dev/null 2>&1; then
+  if codex plugin remove ponytail@ponytail </dev/null >/dev/null 2>&1; then ok 'Plugin ponytail retirado de Codex'; fi
+  codex plugin marketplace remove ponytail </dev/null >/dev/null 2>&1 || true
+fi
+
 # 3-codex. Codex: bloques gestionados de config.toml y AGENTS.md, hooks propios de hooks.json y los 5 agentes
 # (lo tuyo se conserva). Usa el mismo script que install, con copia de seguridad.
 CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
@@ -87,6 +98,15 @@ if [ -d "$CODEX_HOME_DIR" ]; then
   else
     warn "No se pudo limpiar Codex en $CODEX_HOME_DIR (revisa ~/.codex a mano): $(printf '%s' "$CX_OUT" | tail -n 1)"
   fi
+fi
+
+# 3-rtk. rtk (spec 28): quita su hook, RTK.md y el @RTK.md de Claude Code y Codex; el programa se queda.
+if command -v rtk >/dev/null 2>&1; then
+  if rtk init -g --uninstall </dev/null >/dev/null 2>&1; then ok 'rtk retirado de Claude Code'; else warn 'No se pudo retirar rtk de Claude Code (rtk init -g --uninstall)'; fi
+  if [ -d "$CODEX_HOME_DIR" ]; then
+    if rtk init -g --codex --uninstall </dev/null >/dev/null 2>&1; then ok 'rtk retirado de Codex'; else warn 'No se pudo retirar rtk de Codex (rtk init -g --codex --uninstall)'; fi
+  fi
+  note 'El programa rtk se conserva: "brew uninstall rtk" (o borra ~/.local/bin/rtk) si quieres quitarlo.'
 fi
 
 # 3a. Comandos /odd:* (solo la carpeta odd; los comandos del usuario se conservan)
