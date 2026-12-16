@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prueba de la spec 15 (Opus dirige y lo mejor de configurar-claude):
- *   · aviso de contexto por tokens reales: systemMessage + additionalContext, una vez por nivel;
+ *   · aviso de contexto al % de ventana: systemMessage + additionalContext, una vez por sesión;
  *   · nota de última sesión: slug estable, lectura y espera de la marca «pendiente»;
  *   · frontmatter de los agentes: modelos y sin delegación.
  * Sin dependencias ni red: datos en una carpeta temporal.
@@ -17,33 +17,26 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-opus-'))
 process.env.HUB_DATA_DIR = tmp
 
-// 1 · Aviso de contexto en consola
+// 1 · Aviso de contexto en consola (al % de ventana; los casos finos viven en test-aviso-contexto.mjs)
 const transcript = path.join(tmp, 't.jsonl')
 const respuesta = (input) => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: input, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } })
 const hook = (sesion) => spawnSync(process.execPath, [path.join(raiz, 'config/hooks/aviso-contexto.mjs')], {
   input: JSON.stringify({ transcript_path: transcript, session_id: sesion }),
   encoding: 'utf8',
-  env: { ...process.env, HUB_DATA_DIR: tmp, CONTEXTO_AVISO: '100000', CONTEXTO_PASO: '50000' },
+  env: { ...process.env, HUB_DATA_DIR: tmp, CONTEXTO_AVISO_PCT: '40' },
 }).stdout.trim()
 
-// The threshold counts growth over the session's first answer (fixed load: CLAUDE.md, tools, skills…).
 const subagente = JSON.stringify({ type: 'assistant', isSidechain: true, message: { usage: { input_tokens: 500000 } } })
 const sesion = (...tokens) => `${subagente}\n${tokens.map(respuesta).join('\n')}\n{"type":"user"}\n`
-fs.writeFileSync(transcript, sesion(85000))
-assert.equal(hook('s1'), '', 'una sola respuesta: sin crecimiento, no avisa')
-fs.writeFileSync(transcript, sesion(85000, 120000))
-assert.equal(hook('s1'), '', 'base 85k + 35k de trabajo: no avisa aunque pase de 100k')
-fs.writeFileSync(transcript, sesion(85000, 120000, 190000))
+fs.writeFileSync(transcript, sesion(70000))
+assert.equal(hook('s1'), '', '35 % de la ventana: no avisa (el subagente no cuenta)')
+fs.writeFileSync(transcript, sesion(70000, 90000))
 const aviso = JSON.parse(hook('s1'))
-assert.match(aviso.systemMessage, /~190k tokens/)
-assert.match(aviso.systemMessage, /~105k de trabajo/)
+assert.match(aviso.systemMessage, /45 %/)
+assert.match(aviso.systemMessage, /~90k tokens/)
 assert.match(aviso.hookSpecificOutput.additionalContext, /ESTADO\.md/)
-assert.equal(hook('s1'), '', 'mismo nivel: no repite')
-fs.writeFileSync(transcript, sesion(85000, 240000))
-assert.match(JSON.parse(hook('s1')).systemMessage, /~240k/, 'nivel nuevo: avisa otra vez')
-assert.match(JSON.parse(hook('s2')).systemMessage, /~240k/, 'otra sesión: avisa')
-fs.writeFileSync(transcript, sesion(85000, 240000, 60000))
-assert.equal(hook('s3'), '', 'tras compactar por debajo de la base: no avisa')
+assert.equal(hook('s1'), '', 'misma sesión: no repite')
+assert.match(JSON.parse(hook('s2')).systemMessage, /45 %/, 'otra sesión: avisa')
 
 // 2 · Nota de última sesión
 const { slugProyecto, leerNota, dirUltimaSesion } = await import(new URL('../config/hooks/ultima-sesion.mjs', import.meta.url).href)

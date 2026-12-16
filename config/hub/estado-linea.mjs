@@ -12,6 +12,8 @@
  * Silencioso y a prueba de fallos: si los trabajos no se pueden leer, imprime
  * solo la parte de Claude; si todo falla, no imprime nada.
  */
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { crearOpenCode } from './lib/opencode.mjs'
@@ -21,6 +23,24 @@ import { etiquetaServidor } from './lib/servidor-lan.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const HUB = process.env.HUB_URL || 'http://127.0.0.1:4597'
 const WIDGET = process.argv.includes('--widget')
+const DATA_DIR = process.env.HUB_DATA_DIR || path.join(process.env.SISTEMA_CEREBRO_DIR || path.join(os.homedir(), '.sistema-cerebro-agentes'), 'hub-data')
+const SIETE_DIAS = 7 * 24 * 60 * 60 * 1000
+
+/** Guarda el % de contexto por sesión (lo lee aviso-contexto.mjs). Best effort: nunca rompe la barra. */
+function guardarPct(sesion, pct) {
+  try {
+    if (!sesion || typeof pct !== 'number') return
+    const f = path.join(DATA_DIR, 'temporal', 'contexto-pct.json')
+    let mapa = {}
+    try { mapa = JSON.parse(fs.readFileSync(f, 'utf8')) } catch { mapa = {} }
+    mapa[String(sesion).slice(0, 80)] = { pct, ts: Date.now() }
+    for (const [s, v] of Object.entries(mapa)) if (!v || !v.ts || Date.now() - v.ts > SIETE_DIAS) delete mapa[s]
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    const tmp = `${f}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify(mapa))
+    fs.renameSync(tmp, f)
+  } catch { /* sin persistencia */ }
+}
 
 function leerStdin() {
   return new Promise((res) => {
@@ -51,6 +71,7 @@ try {
   try { datos = JSON.parse(String(bruto || '{}').replace(/^﻿/, '')) } catch { /* payload no JSON */ }
 
   const pct = Math.floor(datos.context_window?.used_percentage ?? 0)
+  guardarPct(datos.session_id, datos.context_window?.used_percentage)
   const modelo = datos.model?.display_name || 'Claude'
   const dir = datos.workspace?.current_dir || datos.cwd || ''
 
